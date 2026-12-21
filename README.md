@@ -2,7 +2,7 @@
 
 Autonomous, safety-first GitHub repository maintenance with durable agent workflows.
 
-> **Status:** Initial scaffold. The issue scanner, deterministic triage, checkpoint persistence, event logging, tests, CI workflow, and SonarQube configuration are committed. Omega orchestration, coding-worker delegation, SonarQube execution, and six-hour runtime evidence are not yet implemented or verified.
+> **Status:** Initial implementation committed on a feature branch. GitHub issue scanning, deterministic triage, two Omega durable agents, local checkpoint persistence, tests, CI, and SonarQube configuration are present. Coding-tool delegation, SonarQube execution, successful CI, and six-hour runtime evidence are not yet verified.
 
 ## Current capabilities
 
@@ -21,7 +21,7 @@ Autonomous, safety-first GitHub repository maintenance with durable agent workfl
 - **Verifier:** run tests and inspect the SonarQube quality-gate result independently.
 - **Human approval:** review and approve pull requests. The system must never push directly to `main` or merge automatically.
 
-The current polling loop is a baseline scaffold, not yet an Omega multi-agent implementation. See [architecture](docs/architecture.md).
+The Maintenance Worker currently produces an investigation plan; it does not edit code or open pull requests. See [architecture](docs/architecture.md).
 
 ## Requirements
 
@@ -43,7 +43,7 @@ The current polling loop is a baseline scaffold, not yet an Omega multi-agent im
    - `GITHUB_TOKEN`
    - `TARGET_REPOSITORY` (owner/name)
    - `APP_REPOSITORY`
-   - Provider key and `OMEGA_MODEL` when the Omega stage is implemented
+   - Provider key and `OMEGA_MODEL` for the Omega agents
 
 3. Run checks:
 
