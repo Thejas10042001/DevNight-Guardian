@@ -18,7 +18,7 @@ Autonomous, safety-first GitHub repository maintenance with durable agent workfl
 ## Planned agent workflow
 
 - **Repository Scout:** inspect issues, classify priority, and flag likely duplicates for human review.
-- **Maintenance Worker:** investigate an approved task and prepare a fix on a dedicated branch.
+- **Maintenance Worker:** inspect relevant repository files through read-only tools and prepare a precise fix plan for human review.
 - **Verifier:** run tests and inspect the SonarQube quality-gate result independently.
 - **Human approval:** review and approve pull requests. The system must never push directly to `main` or merge automatically.
 
@@ -42,7 +42,7 @@ The Maintenance Worker currently produces an investigation plan; it does not edi
 2. Copy `.env.example` to `.env` and configure:
 
    - `GITHUB_TOKEN`
-   - `TARGET_REPOSITORY` (owner/name)
+   - `TARGET_REPOSITORY` (owner/name; the example defaults to the public `psf/requests` repository)
    - `APP_REPOSITORY`
    - Provider key and `OMEGA_MODEL` for the Omega agents
 
