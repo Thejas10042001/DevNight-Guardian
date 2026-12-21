@@ -15,7 +15,7 @@ export interface RepositoryFileSearchResult {
   truncated: boolean;
 }
 
-const excludedPath = /(^|\/)(\\.git|node_modules|vendor|dist|build|coverage|\\.next|\\.venv)(\/|$)|(^|\/)\\.env([^/]*$)/i;
+const excludedPath = /(^|\/)(\.git|node_modules|vendor|dist|build|coverage|\.next|\.venv|secrets)(\/|$)|(^|\/)\.env([^/]*$)|\.(?:pem|key|p12|pfx|secret)$/i;
 const sourceExtension = /\.(?:ts|tsx|js|jsx|py|go|rs|java|kt|php|rb|cs|cpp|c|h|hpp|md|json|yml|yaml|toml)$/i;
 
 export class GitHubClient {
@@ -24,7 +24,7 @@ export class GitHubClient {
   private headers(): HeadersInit {
     return {
       Accept: "application/vnd.github+json",
-      Authorization: \`Bearer \${this.token}\`,
+      Authorization: "Bearer " + this.token,
       "X-GitHub-Api-Version": "2022-11-28",
       "User-Agent": "DevNight-Guardian"
     };
@@ -32,12 +32,12 @@ export class GitHubClient {
 
   private async json(url: string, signal?: AbortSignal): Promise<unknown> {
     const response = await fetch(url, { headers: this.headers(), signal });
-    if (!response.ok) throw new Error(\`GitHub API request failed with HTTP \${response.status}.\`);
+    if (!response.ok) throw new Error("GitHub API request failed with HTTP " + response.status + ".");
     return response.json() as Promise<unknown>;
   }
 
   async listOpenIssues(repository: string, signal?: AbortSignal): Promise<GitHubIssue[]> {
-    const url = new URL(\`https://api.github.com/repos/\${repository}/issues\`);
+    const url = new URL("https://api.github.com/repos/" + repository + "/issues");
     url.searchParams.set("state", "open");
     url.searchParams.set("per_page", "100");
     url.searchParams.set("sort", "updated");
@@ -62,14 +62,14 @@ export class GitHubClient {
       throw new Error("Provide a non-empty source-file search term.");
     }
 
-    const metadata = await this.json(\`https://api.github.com/repos/\${repository}\`);
+    const metadata = await this.json("https://api.github.com/repos/" + repository);
     if (typeof metadata !== "object" || metadata === null
       || typeof (metadata as Record<string, unknown>).default_branch !== "string") {
       throw new Error("GitHub did not return a default branch for the target repository.");
     }
     const defaultBranch = (metadata as { default_branch: string }).default_branch;
     const tree = await this.json(
-      \`https://api.github.com/repos/\${repository}/git/trees/\${encodeURIComponent(defaultBranch)}?recursive=1\`
+      "https://api.github.com/repos/" + repository + "/git/trees/" + encodeURIComponent(defaultBranch) + "?recursive=1"
     );
     if (typeof tree !== "object" || tree === null || !Array.isArray((tree as Record<string, unknown>).tree)) {
       throw new Error("GitHub returned an unexpected repository tree.");
@@ -87,14 +87,14 @@ export class GitHubClient {
   }
 
   async readRepositoryFile(repository: string, path: string): Promise<{ path: string; content: string; truncated: boolean }> {
-    const normalizedPath = path.trim().replace(/\\\\/g, "/");
+    const normalizedPath = path.trim().replace(/\\/g, "/");
     if (!normalizedPath || normalizedPath.startsWith("/") || normalizedPath.split("/").includes("..")
       || excludedPath.test(normalizedPath)) {
       throw new Error("This repository path is not allowed for inspection.");
     }
 
     const encodedPath = normalizedPath.split("/").map(encodeURIComponent).join("/");
-    const payload = await this.json(\`https://api.github.com/repos/\${repository}/contents/\${encodedPath}\`);
+    const payload = await this.json("https://api.github.com/repos/" + repository + "/contents/" + encodedPath);
     if (typeof payload !== "object" || payload === null) {
       throw new Error("GitHub returned an unexpected file response.");
     }
@@ -104,7 +104,7 @@ export class GitHubClient {
     }
     if (file.encoding !== "base64") throw new Error("GitHub returned an unsupported file encoding.");
 
-    const decoded = Buffer.from(file.content.replace(/\\s/g, ""), "base64").toString("utf8");
+    const decoded = Buffer.from(file.content.replace(/\s/g, ""), "base64").toString("utf8");
     const limit = 12_000;
     return { path: normalizedPath, content: decoded.slice(0, limit), truncated: decoded.length > limit };
   }
