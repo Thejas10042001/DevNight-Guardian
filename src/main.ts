@@ -14,7 +14,8 @@ async function main(): Promise<void> {
   const previous = await persistence.loadCheckpoint();
   const runId = previous?.runId ?? randomUUID();
   const startedAt = previous?.startedAt ?? new Date().toISOString();
-  const deadline = Date.now() + config.maxRuntimeHours * 60 * 60 * 1000;
+  const deadline = Date.parse(startedAt) + config.maxRuntimeHours * 60 * 60 * 1000;
+  if (!Number.isFinite(deadline)) throw new Error("Checkpoint start time is invalid.");
   let completedCycles = previous?.completedCycles ?? 0;
   let lastIssueNumbers = previous?.lastIssueNumbers ?? [];
 
