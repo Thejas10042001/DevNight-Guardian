@@ -9,6 +9,7 @@ export interface IssueSummary {
   priority: IssuePriority;
   labels: string[];
   updatedAt: string;
+  bodyPreview: string;
 }
 
 const rules: Array<{ priority: IssuePriority; pattern: RegExp }> = [
@@ -27,7 +28,8 @@ export function classifyIssue(issue: GitHubIssue): IssueSummary {
     url: issue.html_url,
     priority: matched?.priority ?? "normal",
     labels: issue.labels.map(label => label.name),
-    updatedAt: issue.updated_at
+    updatedAt: issue.updated_at,
+    bodyPreview: (issue.body ?? "").replace(/\\s+/g, " ").trim().slice(0, 1200)
   };
 }
 
