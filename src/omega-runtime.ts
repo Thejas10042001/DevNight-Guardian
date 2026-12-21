@@ -12,6 +12,11 @@ import { FileMemoryStore, createMemoryRecord } from "@future-agi/omega-memory";
 
 type WorkerResult = Awaited<ReturnType<DurableRunWorker["run"]>>;
 
+export interface OmegaCycleResult {
+  scoutReport: string;
+  maintenancePlan: string;
+}
+
 function contentOf(result: WorkerResult, runId: string): string {
   const run = result.runs.find(candidate => candidate.id === runId);
   if (!run) throw new Error(`Omega worker did not return the expected run ${runId}.`);
@@ -44,7 +49,13 @@ export async function runOmegaCycle(
     runtime: app.runtime,
     store: new FileDurableRunStore(storePath)
   });
-  const worker = new DurableRunWorker({\n    controller,\n    workerId: "devnight-guardian-worker",\n    pollIntervalMs: 250,\n    idleTimeoutMs: 2_000,\n    recoverStaleAfterMs: 1_000\n  });
+  const worker = new DurableRunWorker({
+    controller,
+    workerId: "devnight-guardian-worker",
+    pollIntervalMs: 250,
+    idleTimeoutMs: 2_000,
+    recoverStaleAfterMs: 1_000
+  });
 
   const scout: AgentSpec = {
     id: "repository-scout",
@@ -88,14 +99,13 @@ export async function runOmegaCycle(
   const maintenanceResult = await worker.run();
   const maintenancePlan = contentOf(maintenanceResult, maintenanceJob.id);
 
-  const memoryContent = JSON.stringify({
-    recordedAt: new Date().toISOString(),
-    scoutReport: scoutReport.slice(0, 3000),
-    maintenancePlan: maintenancePlan.slice(0, 3000),
-    issueSnapshot: issueSnapshot.slice(0, 3000)
-  });
   await memory.put(createMemoryRecord({
-    content: memoryContent,
+    content: JSON.stringify({
+      recordedAt: new Date().toISOString(),
+      scoutReport: scoutReport.slice(0, 3000),
+      maintenancePlan: maintenancePlan.slice(0, 3000),
+      issueSnapshot: issueSnapshot.slice(0, 3000)
+    }),
     scope: "user",
     ownerId: "devnight-guardian",
     tags: ["repository-scan", "maintenance-cycle"],
