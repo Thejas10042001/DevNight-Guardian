@@ -43,7 +43,7 @@ export class GitHubClient {
   }
 
   private async json(url: string, signal?: AbortSignal): Promise<unknown> {
-    const response = await fetch(url, { headers: this.headers(), signal });
+    const response = await fetch(url, { headers: this.headers(), ...(signal ? { signal } : {}) });
     if (!response.ok) throw new Error("GitHub API request failed with HTTP " + response.status + ".");
     return response.json() as Promise<unknown>;
   }
