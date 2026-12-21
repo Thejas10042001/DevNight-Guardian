@@ -1,3 +1,5 @@
+import { mkdir } from "node:fs/promises";
+import { dirname } from "node:path";
 import {
   DurableRunController,
   DurableRunWorker,
@@ -25,6 +27,7 @@ export async function runOmegaCycle(
   issueSnapshot: string,
   storePath = ".omega/durable-runs.json"
 ): Promise<OmegaCycleResult> {
+  await mkdir(dirname(storePath), { recursive: true });
   const app = createOmega({ providers: [createProviderFromModel(model)] });
   const controller = new DurableRunController({
     runtime: app.runtime,
