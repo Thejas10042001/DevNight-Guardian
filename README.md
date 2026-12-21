@@ -46,14 +46,16 @@ The Maintenance Worker currently produces an investigation plan; it does not edi
    - `APP_REPOSITORY`
    - Provider key and `OMEGA_MODEL` for the Omega agents
 
-3. Run checks:
+3. Configure SonarQube Cloud after creating the project and connecting the GitHub repository. In GitHub repository Settings → Secrets and variables → Actions, add secret `SONAR_TOKEN` and variables `SONAR_ORGANIZATION` and `SONAR_PROJECT_KEY`. The Sonar workflow skips analysis until all three are configured; once configured, it waits for the quality gate.
+
+4. Run checks:
 
    ```bash
    npm run typecheck
    npm test
    ```
 
-4. Start the current issue-monitoring scaffold:
+5. Start the current issue-monitoring scaffold:
 
    ```bash
    npm run dev
