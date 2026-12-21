@@ -1,0 +1,69 @@
+name: Six-hour Guardian Runtime
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_repository:
+        description: "Public GitHub repository to monitor (owner/name)"
+        required: false
+        default: "psf/requests"
+  # Optional recurring run. Manual dispatch is recommended for the hackathon evidence run.
+  schedule:
+    - cron: "0 18 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devnight-guardian-six-hour-run
+  cancel-in-progress: false
+
+jobs:
+  unattended-agents:
+    name: Run Guardian agents for up to six hours
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      TARGET_REPOSITORY: ${{ github.event.inputs.target_repository || 'psf/requests' }}
+      APP_REPOSITORY: ${{ github.repository }}
+      OMEGA_MODEL: openai:gpt-6.3-astra
+      POLL_INTERVAL_MS: "900000"
+      MAX_RUNTIME_HOURS: "6"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.18"
+      - name: Validate required secrets
+        shell: bash
+        run: |
+          if [ -z "$OPENAI_API_KEY" ]; then
+            echo "::error::OPENAI_API_KEY repository secret is missing."
+            exit 1
+          fi
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check
+        run: npm run typecheck
+      - name: Run tests
+        run: npm test
+      - name: Run autonomous monitoring and agents
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p runs
+          npm run start 2>&1 | tee runs/console.log
+      - name: Upload run evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: devnight-guardian-run-${{ github.run_id }}
+          path: |
+            runs/
+            reports/
+          if-no-files-found: warn
+          retention-days: 14
