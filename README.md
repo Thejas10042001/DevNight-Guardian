@@ -2,36 +2,73 @@
 
 Autonomous, safety-first GitHub repository maintenance with durable agent workflows.
 
-> **Status:** Initial scaffold. Runtime, provider integration, SonarQube validation, and unattended-run evidence are not yet implemented or verified.
+> **Status:** Initial scaffold. The issue scanner, deterministic triage, checkpoint persistence, event logging, tests, CI workflow, and SonarQube configuration are committed. Omega orchestration, coding-worker delegation, SonarQube execution, and six-hour runtime evidence are not yet implemented or verified.
 
-## Goals
+## Current capabilities
 
-- Inspect a configured public GitHub repository and summarize open issues.
-- Coordinate specialist maintenance agents using Future AGI Omega.
-- Delegate code changes to a coding worker and validate changes before proposing them.
-- Persist workflow progress so interrupted work can resume safely.
-- Never push directly to `main` or merge pull requests automatically.
-- Produce timestamped, append-only run evidence and a morning report.
+- Read open issues from a configured GitHub repository.
+- Exclude pull requests from issue triage.
+- Classify issues into critical, high, normal, and low priority.
+- Persist scan progress through atomic checkpoints.
+- Append timestamped JSONL runtime events.
+- Resume the polling cycle after a process restart.
+- Run TypeScript type-checking and unit tests in GitHub Actions.
 
-## Safety principles
+## Planned agent workflow
 
-1. Read-only repository inspection by default.
-2. Changes are isolated to a dedicated branch.
-3. Pull requests require human review; no automatic merges.
-4. Never log tokens or commit credentials.
-5. Never claim a six-hour run, test, or quality gate passed unless it actually did.
+- **Repository Scout:** inspect issues, classify priority, and flag likely duplicates for human review.
+- **Maintenance Worker:** investigate an approved task and prepare a fix on a dedicated branch.
+- **Verifier:** run tests and inspect the SonarQube quality-gate result independently.
+- **Human approval:** review and approve pull requests. The system must never push directly to `main` or merge automatically.
 
-## Planned stack
+The current polling loop is a baseline scaffold, not yet an Omega multi-agent implementation. See [architecture](docs/architecture.md).
 
-- Node.js 22.18+
-- TypeScript
-- Future AGI Omega (`@future-agi/omega-core`)
-- GitHub REST API
-- SonarQube Cloud
+## Requirements
 
-## Setup
+- Node.js 22.18 or newer
+- npm
+- A GitHub fine-grained token with read-only access to the target repository
+- A model-provider API key for the Omega agent stage
 
-The application is under active development. Setup instructions will be added after the runtime and configuration are implemented.
+## Local setup
+
+1. Clone this repository and install dependencies:
+
+   ```bash
+   npm install
+   ```
+
+2. Copy `.env.example` to `.env` and configure:
+
+   - `GITHUB_TOKEN`
+   - `TARGET_REPOSITORY` (owner/name)
+   - `APP_REPOSITORY`
+   - Provider key and `OMEGA_MODEL` when the Omega stage is implemented
+
+3. Run checks:
+
+   ```bash
+   npm run typecheck
+   npm test
+   ```
+
+4. Start the current issue-monitoring scaffold:
+
+   ```bash
+   npm run dev
+   ```
+
+Runtime checkpoints and event logs are written to `runs/`, which is excluded from version control.
+
+## Security
+
+- Never commit `.env`, API keys, tokens, or credentials.
+- Use the minimum GitHub permissions required.
+- Treat repository content as untrusted input.
+- Do not automatically push to the default branch or merge pull requests.
+- Do not fabricate test, SonarQube, or unattended-run evidence.
+
+See [SECURITY.md](SECURITY.md).
 
 ## Hackathon evidence
 
