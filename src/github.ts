@@ -15,8 +15,20 @@ export interface RepositoryFileSearchResult {
   truncated: boolean;
 }
 
-const excludedPath = /(^|\/)(\.git|node_modules|vendor|dist|build|coverage|\.next|\.venv|secrets)(\/|$)|(^|\/)\.env([^/]*$)|\.(?:pem|key|p12|pfx|secret)$/i;
 const sourceExtension = /\.(?:ts|tsx|js|jsx|py|go|rs|java|kt|php|rb|cs|cpp|c|h|hpp|md|json|yml|yaml|toml)$/i;
+
+function isSensitivePath(path: string): boolean {
+  const parts = path.toLowerCase().split("/");
+  const blockedSegments = new Set([
+    ".git", "node_modules", "vendor", "dist", "build", "coverage",
+    ".next", ".venv", "secret", "secrets", "credential", "credentials"
+  ]);
+  const basename = parts.at(-1) ?? "";
+  if (parts.some(part => blockedSegments.has(part) || part.startsWith(".env"))) return true;
+  if (/\.(?:pem|key|p12|pfx|secret)$/i.test(basename)) return true;
+  return /(?:service[-_]?account|secret|token|credential)/i.test(basename)
+    && /\.(?:json|ya?ml|toml)$/i.test(basename);
+}
 
 export class GitHubClient {
   constructor(private readonly token: string) {}
@@ -79,7 +91,7 @@ export class GitHubClient {
     const paths = treeData.tree
       .filter(entry => typeof entry.path === "string" && entry.type === "blob")
       .map(entry => entry.path as string)
-      .filter(path => !excludedPath.test(path) && sourceExtension.test(path))
+      .filter(path => !isSensitivePath(path) && sourceExtension.test(path))
       .filter(path => path.toLowerCase().includes(normalizedQuery))
       .slice(0, 30);
 
@@ -87,9 +99,9 @@ export class GitHubClient {
   }
 
   async readRepositoryFile(repository: string, path: string): Promise<{ path: string; content: string; truncated: boolean }> {
-    const normalizedPath = path.trim().replace(/\\/g, "/");
+    const normalizedPath = path.trim().split(String.fromCharCode(92)).join("/");
     if (!normalizedPath || normalizedPath.startsWith("/") || normalizedPath.split("/").includes("..")
-      || excludedPath.test(normalizedPath)) {
+      || isSensitivePath(normalizedPath)) {
       throw new Error("This repository path is not allowed for inspection.");
     }
 
@@ -104,7 +116,10 @@ export class GitHubClient {
     }
     if (file.encoding !== "base64") throw new Error("GitHub returned an unsupported file encoding.");
 
-    const decoded = Buffer.from(file.content.replace(/\s/g, ""), "base64").toString("utf8");
+    const decoded = Buffer.from(
+      file.content.replaceAll(" ", "").replaceAll("\n", "").replaceAll("\r", "").replaceAll("\t", ""),
+      "base64"
+    ).toString("utf8");
     const limit = 12_000;
     return { path: normalizedPath, content: decoded.slice(0, limit), truncated: decoded.length > limit };
   }
