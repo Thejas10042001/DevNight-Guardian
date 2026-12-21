@@ -21,6 +21,13 @@ test("classifies a crash as high priority", () => {
   assert.equal(classifyIssue(issue(2, "Application crash on startup")).priority, "high");
 });
 
+test("normalizes and bounds issue body previews", () => {
+  const result = classifyIssue(issue(9, "Question", []));
+  assert.equal(result.bodyPreview, "");
+  const withBody = classifyIssue({ ...issue(10, "Question"), body: "  first\\n\\n second   line " });
+  assert.equal(withBody.bodyPreview, "first second line");
+});
+
 test("defaults an unrecognized issue to normal", () => {
   assert.equal(classifyIssue(issue(3, "Add configurable theme")).priority, "normal");
 });
