@@ -24,7 +24,7 @@ test("classifies a crash as high priority", () => {
 test("normalizes and bounds issue body previews", () => {
   const result = classifyIssue(issue(9, "Question", []));
   assert.equal(result.bodyPreview, "");
-  const withBody = classifyIssue({ ...issue(10, "Question"), body: "  first\\n\\n second   line " });
+  const withBody = classifyIssue({ ...issue(10, "Question"), body: "  first\n\n second   line " });
   assert.equal(withBody.bodyPreview, "first second line");
 });
 
