@@ -5,10 +5,12 @@ import {
   DurableRunWorker,
   FileDurableRunStore,
   createOmega,
-  createProviderFromModel
+  createProviderFromModel,
+  tool
 } from "@future-agi/omega-core";
 import type { AgentSpec } from "@future-agi/omega-sdk";
 import { FileMemoryStore, createMemoryRecord } from "@future-agi/omega-memory";
+import type { GitHubClient } from "./github.js";
 
 type WorkerResult = Awaited<ReturnType<DurableRunWorker["run"]>>;
 
@@ -19,16 +21,18 @@ export interface OmegaCycleResult {
 
 function contentOf(result: WorkerResult, runId: string): string {
   const run = result.runs.find(candidate => candidate.id === runId);
-  if (!run) throw new Error(`Omega worker did not return the expected run ${runId}.`);
+  if (!run) throw new Error(\`Omega worker did not return the expected run \${runId}.\`);
   if (run.status !== "succeeded" || !run.output?.content) {
-    throw new Error(run.status === "failed" ? (run.error ?? "Omega agent failed.") : `Omega run ended with status ${run.status}.`);
+    throw new Error(run.status === "failed" ? (run.error ?? "Omega agent failed.") : \`Omega run ended with status \${run.status}.\`);
   }
   return run.output.content;
 }
 
 export async function runOmegaCycle(
   model: string,
+  repository: string,
   issueSnapshot: string,
+  github: GitHubClient,
   storePath = ".omega/durable-runs.json",
   memoryPath = ".omega/memory.json"
 ): Promise<OmegaCycleResult> {
@@ -42,9 +46,28 @@ export async function runOmegaCycle(
     ownerId: "devnight-guardian",
     limit: 5
   });
-  const memoryContext = previousMemories.map(item => item.record.content).join("\n---\n");
+  const memoryContext = previousMemories.map(item => item.record.content).join("\\n---\\n");
 
-  const app = createOmega({ providers: [createProviderFromModel(model)] });
+  const searchFiles = tool({
+    name: "search_repository_files",
+    description: "Find source and documentation file paths in the configured public repository. Read-only. Never searches environment files or secrets.",
+    inputSchema: { query: "string" },
+    annotations: { readOnly: true },
+    execute: async ({ query }: { query: string }) => github.searchRepositoryFiles(repository, query)
+  });
+
+  const readFile = tool({
+    name: "read_repository_file",
+    description: "Read one bounded text source file from the configured public repository. Read-only. Environment files, secrets and path traversal are blocked.",
+    inputSchema: { path: "string" },
+    annotations: { readOnly: true },
+    execute: async ({ path }: { path: string }) => github.readRepositoryFile(repository, path)
+  });
+
+  const app = createOmega({
+    providers: [createProviderFromModel(model)],
+    tools: [searchFiles, readFile]
+  });
   const controller = new DurableRunController({
     runtime: app.runtime,
     store: new FileDurableRunStore(storePath)
@@ -73,7 +96,7 @@ export async function runOmegaCycle(
   };
 
   const scoutJob = await controller.submit(scout, {
-    input: JSON.stringify({ issues: issueSnapshot, previousContext: memoryContext })
+    input: JSON.stringify({ repository, issues: issueSnapshot, previousContext: memoryContext })
   });
   const scoutResult = await worker.run();
   const scoutReport = contentOf(scoutResult, scoutJob.id);
@@ -83,18 +106,20 @@ export async function runOmegaCycle(
     name: "Maintenance Worker",
     instructions: [
       "You are the Maintenance Worker for DevNight Guardian.",
-      "Use only the supplied triage report and issue snapshot.",
-      "Recommend one low-risk next investigation, likely files/tests to inspect, and acceptance criteria.",
+      "You MUST use search_repository_files and read_repository_file to inspect relevant source before proposing a fix.",
+      "Only inspect files relevant to the supplied issue; never read .env files, credentials, tokens or secret stores.",
+      "Use only the supplied issue snapshot, repository files returned by tools, and prior context.",
+      "Recommend one low-risk fix, the exact files involved, tests to run, and measurable acceptance criteria.",
       "Do not claim to have changed files, run tests, opened pull requests, or passed SonarQube.",
       "Never suggest direct pushes to the default branch or automatic merges.",
-      "Return concise JSON. If information is insufficient, recommend human review."
+      "Return concise JSON. If evidence is insufficient, recommend human review."
     ].join(" "),
     model,
-    tools: []
+    tools: ["search_repository_files", "read_repository_file"]
   };
 
   const maintenanceJob = await controller.submit(maintenanceWorker, {
-    input: JSON.stringify({ scoutReport, issueSnapshot, previousContext: memoryContext })
+    input: JSON.stringify({ repository, scoutReport, issueSnapshot, previousContext: memoryContext })
   });
   const maintenanceResult = await worker.run();
   const maintenancePlan = contentOf(maintenanceResult, maintenanceJob.id);
@@ -102,6 +127,7 @@ export async function runOmegaCycle(
   await memory.put(createMemoryRecord({
     content: JSON.stringify({
       recordedAt: new Date().toISOString(),
+      repository,
       scoutReport: scoutReport.slice(0, 3000),
       maintenancePlan: maintenancePlan.slice(0, 3000),
       issueSnapshot: issueSnapshot.slice(0, 3000)
