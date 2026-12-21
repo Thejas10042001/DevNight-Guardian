@@ -1,9 +1,11 @@
+import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { loadConfig } from "./config.js";
 import { GitHubClient } from "./github.js";
 import { RunPersistence } from "./persistence.js";
 import { summarizeIssues } from "./classify.js";
+import { runOmegaCycle } from "./omega-runtime.js";
 
 async function main(): Promise<void> {
   const config = loadConfig();
@@ -33,17 +35,21 @@ async function main(): Promise<void> {
       const issues = await github.listOpenIssues(config.targetRepository, shutdown.signal);
       const summary = summarizeIssues(issues);
       lastIssueNumbers = summary.map(issue => issue.number);
+
+      const omega = await runOmegaCycle(config.omegaModel, JSON.stringify(summary));
       completedCycles += 1;
 
       await persistence.appendEvent({
         timestamp: new Date().toISOString(),
         runId,
-        event: "issue_scan_completed",
+        event: "agent_cycle_completed",
         details: {
           cycle: completedCycles,
           issueCount: summary.length,
           criticalCount: summary.filter(issue => issue.priority === "critical").length,
-          highCount: summary.filter(issue => issue.priority === "high").length
+          highCount: summary.filter(issue => issue.priority === "high").length,
+          omegaScout: "completed",
+          omegaMaintenancePlan: "completed"
         }
       });
 
@@ -64,7 +70,9 @@ async function main(): Promise<void> {
         priorities: summary.reduce<Record<string, number>>((counts, issue) => {
           counts[issue.priority] = (counts[issue.priority] ?? 0) + 1;
           return counts;
-        }, {})
+        }, {}),
+        scoutReport: omega.scoutReport,
+        maintenancePlan: omega.maintenancePlan
       }));
 
       const remaining = deadline - Date.now();
