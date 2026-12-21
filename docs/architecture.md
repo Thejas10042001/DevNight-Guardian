@@ -3,10 +3,12 @@
 ## Implemented in the current branch
 
 - GitHub REST client reads open issues and excludes pull requests.
-- Deterministic triage assigns critical, high, normal, or low priority.
+- Deterministic triage assigns critical, high, normal, or low priority and passes a bounded issue-body preview to the Scout.
 - Two specialist agents are defined with Future AGI Omega: Repository Scout and Maintenance Worker.
 - Each specialist is submitted through Omega's durable-run controller and processed by a durable worker backed by a file store.
-- Atomic JSON checkpoints and append-only JSONL run events record monitoring progress.
+- Omega durable runs use stale-run recovery; atomic JSON checkpoints and append-only JSONL events record monitoring progress.
+- Omega Memory persists prior scan summaries in an encrypted file store and supplies bounded historical context to agents.
+- A generated morning report summarizes the latest cycle in Asia/Kolkata time.
 - GitHub Actions runs TypeScript type-checking and unit tests.
 
 The Maintenance Worker currently produces an investigation plan only. It does not edit a target repository, create a branch, or open a pull request. Actual coding-agent delegation and Tirion integration are not implemented.
