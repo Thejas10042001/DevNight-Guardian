@@ -21,9 +21,9 @@ export interface OmegaCycleResult {
 
 function contentOf(result: WorkerResult, runId: string): string {
   const run = result.runs.find(candidate => candidate.id === runId);
-  if (!run) throw new Error(\`Omega worker did not return the expected run \${runId}.\`);
+  if (!run) throw new Error("Omega worker did not return the expected run " + runId + ".");
   if (run.status !== "succeeded" || !run.output?.content) {
-    throw new Error(run.status === "failed" ? (run.error ?? "Omega agent failed.") : \`Omega run ended with status \${run.status}.\`);
+    throw new Error(run.status === "failed" ? (run.error ?? "Omega agent failed.") : "Omega run ended with status " + run.status + ".");
   }
   return run.output.content;
 }
@@ -46,7 +46,7 @@ export async function runOmegaCycle(
     ownerId: "devnight-guardian",
     limit: 5
   });
-  const memoryContext = previousMemories.map(item => item.record.content).join("\\n---\\n");
+  const memoryContext = previousMemories.map(item => item.record.content).join("\n---\n");
 
   const searchFiles = tool({
     name: "search_repository_files",
