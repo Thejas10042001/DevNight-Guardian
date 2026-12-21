@@ -9,7 +9,8 @@ Autonomous, safety-first GitHub repository maintenance with durable agent workfl
 - Read open issues from a configured GitHub repository.
 - Exclude pull requests from issue triage.
 - Classify issues into critical, high, normal, and low priority.
-- Persist scan progress through atomic checkpoints.
+- Persist scan progress through atomic checkpoints and Omega durable runs.
+- Retain prior scan context with Omega Memory and generate a morning report.
 - Append timestamped JSONL runtime events.
 - Resume the polling cycle after a process restart.
 - Run TypeScript type-checking and unit tests in GitHub Actions.
