@@ -29,7 +29,7 @@ export function classifyIssue(issue: GitHubIssue): IssueSummary {
     priority: matched?.priority ?? "normal",
     labels: issue.labels.map(label => label.name),
     updatedAt: issue.updated_at,
-    bodyPreview: (issue.body ?? "").replace(/\\s+/g, " ").trim().slice(0, 1200)
+    bodyPreview: (issue.body ?? "").replace(/\s+/g, " ").trim().slice(0, 1200)
   };
 }
 
