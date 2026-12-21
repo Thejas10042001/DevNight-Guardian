@@ -62,7 +62,10 @@ export async function runOmegaCycle(
     description: "Find source and documentation file paths in the configured public repository. Read-only. Never searches environment files or secrets.",
     inputSchema: { query: "string" },
     annotations: { readOnly: true },
-    execute: async ({ query }: { query: string }) => {\n      const result = await github.searchRepositoryFiles(repository, query);\n      return { paths: result.paths, truncated: result.truncated };\n    }
+    execute: async ({ query }: { query: string }) => {
+      const result = await github.searchRepositoryFiles(repository, query);
+      return { paths: result.paths, truncated: result.truncated };
+    }
   });
 
   const readFile = tool({
@@ -70,7 +73,10 @@ export async function runOmegaCycle(
     description: "Read one bounded text source file from the configured public repository. Read-only. Environment files, secrets and path traversal are blocked.",
     inputSchema: { path: "string" },
     annotations: { readOnly: true },
-    execute: async ({ path }: { path: string }) => {\n      const result = await github.readRepositoryFile(repository, path);\n      return { path: result.path, content: result.content, truncated: result.truncated };\n    }
+    execute: async ({ path }: { path: string }) => {
+      const result = await github.readRepositoryFile(repository, path);
+      return { path: result.path, content: result.content, truncated: result.truncated };
+    }
   });
 
   const app = createOmega({
