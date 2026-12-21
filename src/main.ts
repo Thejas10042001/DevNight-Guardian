@@ -50,7 +50,7 @@ async function main(): Promise<void> {
       const summary = summarizeIssues(issues);
       lastIssueNumbers = summary.map(issue => issue.number);
 
-      const omega = await runOmegaCycle(config.omegaModel, JSON.stringify(summary));
+      const omega = await runOmegaCycle(config.omegaModel, config.targetRepository, JSON.stringify(summary), github);
       completedCycles += 1;
 
       await persistence.appendEvent({
