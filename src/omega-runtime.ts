@@ -44,7 +44,7 @@ export async function runOmegaCycle(
     runtime: app.runtime,
     store: new FileDurableRunStore(storePath)
   });
-  const worker = new DurableRunWorker({ controller, workerId: "devnight-guardian-worker" });
+  const worker = new DurableRunWorker({\n    controller,\n    workerId: "devnight-guardian-worker",\n    pollIntervalMs: 250,\n    idleTimeoutMs: 2_000,\n    recoverStaleAfterMs: 1_000\n  });
 
   const scout: AgentSpec = {
     id: "repository-scout",
