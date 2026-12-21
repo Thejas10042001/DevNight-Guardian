@@ -17,6 +17,7 @@ async function main(): Promise<void> {
   const startedAt = previous?.startedAt ?? new Date().toISOString();
   const deadline = Date.parse(startedAt) + config.maxRuntimeHours * 60 * 60 * 1000;
   if (!Number.isFinite(deadline)) throw new Error("Checkpoint start time is invalid.");
+
   let completedCycles = previous?.completedCycles ?? 0;
   let lastIssueNumbers = previous?.lastIssueNumbers ?? [];
 
@@ -27,7 +28,18 @@ async function main(): Promise<void> {
     details: { completedCycles }
   });
 
-  await persistence.saveCheckpoint({\n    schemaVersion: 1,\n    runId,\n    startedAt,\n    lastCompletedAt: previous?.lastCompletedAt ?? startedAt,\n    completedCycles,\n    lastIssueNumbers\n  });\n\n  const shutdown = new AbortController();
+  // Save the run identity before any network or model work, so a hard crash
+  // during the first cycle does not silently start a new six-hour window.
+  await persistence.saveCheckpoint({
+    schemaVersion: 1,
+    runId,
+    startedAt,
+    lastCompletedAt: previous?.lastCompletedAt ?? startedAt,
+    completedCycles,
+    lastIssueNumbers
+  });
+
+  const shutdown = new AbortController();
   const stop = () => shutdown.abort();
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);
