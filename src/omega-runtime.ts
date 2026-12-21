@@ -25,7 +25,16 @@ function contentOf(result: WorkerResult, runId: string): string {
   if (run.status !== "succeeded" || !run.output?.content) {
     throw new Error(run.status === "failed" ? (run.error ?? "Omega agent failed.") : "Omega run ended with status " + run.status + ".");
   }
-  return run.output.content;
+  const content = run.output.content;
+  if (typeof content === "string") return content;
+  const textContent = content.map(part => {
+    if (typeof part === "object" && part !== null && "text" in part && typeof part.text === "string") {
+      return part.text;
+    }
+    return "";
+  }).filter(Boolean).join("\n");
+  if (!textContent.trim()) throw new Error("Omega agent returned no readable text content.");
+  return textContent;
 }
 
 export async function runOmegaCycle(
