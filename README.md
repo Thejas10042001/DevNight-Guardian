@@ -14,6 +14,7 @@ Autonomous, safety-first GitHub repository maintenance with durable agent workfl
 - Append timestamped JSONL runtime events.
 - Resume the polling cycle after a process restart.
 - Run TypeScript type-checking and unit tests in GitHub Actions.
+- A six-hour GitHub Actions runtime workflow is prepared for manual or scheduled execution. It requires `OPENAI_API_KEY` and records console output, checkpoints, events, and reports as a downloadable workflow artifact.
 
 ## Planned agent workflow
 
@@ -55,7 +56,9 @@ The Maintenance Worker currently produces an investigation plan; it does not edi
    npm test
    ```
 
-5. Start the current issue-monitoring scaffold:
+5. To run the unattended agent workflow after it is merged into the default branch, open **Actions → Six-hour Guardian Runtime → Run workflow**. Confirm the `OPENAI_API_KEY` repository secret is a newly rotated, valid key. The workflow uses the built-in read-only `GITHUB_TOKEN` to inspect the public target repository and runs for up to six hours. Download its artifact to inspect logs and reports.
+
+6. Start the current issue-monitoring scaffold:
 
    ```bash
    npm run dev
@@ -75,7 +78,7 @@ See [SECURITY.md](SECURITY.md).
 
 ## Hackathon evidence
 
-Real unattended-run logs, crash-recovery evidence, test output, and SonarQube status will be added only after those checks have been executed.
+The six-hour runtime workflow is configured but has not yet been executed. Real unattended-run logs, crash-recovery evidence, and a passing SonarQube quality gate must come from actual runs; no evidence is fabricated. The workflow does not provide Tirion integration, and this implementation alone does not satisfy the hackathon's Tirion requirement.
 
 ## License
 
