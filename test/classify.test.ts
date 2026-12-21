@@ -34,7 +34,7 @@ test("defaults an unrecognized issue to normal", () => {
 
 test("sorts issues by priority before recency", () => {
   const result = summarizeIssues([
-    issue(1, "Add docs"),
+    issue(1, "Add documentation"),
     issue(2, "Production outage"),
     issue(3, "Crash on launch")
   ]);
