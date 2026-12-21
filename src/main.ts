@@ -1,0 +1,90 @@
+import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
+import { loadConfig } from "./config.js";
+import { GitHubClient } from "./github.js";
+import { RunPersistence } from "./persistence.js";
+import { summarizeIssues } from "./classify.js";
+
+async function main(): Promise<void> {
+  const config = loadConfig();
+  const github = new GitHubClient(config.githubToken);
+  const persistence = new RunPersistence();
+  const previous = await persistence.loadCheckpoint();
+  const runId = previous?.runId ?? randomUUID();
+  const startedAt = previous?.startedAt ?? new Date().toISOString();
+  const deadline = Date.now() + config.maxRuntimeHours * 60 * 60 * 1000;
+  let completedCycles = previous?.completedCycles ?? 0;
+  let lastIssueNumbers = previous?.lastIssueNumbers ?? [];
+
+  await persistence.appendEvent({
+    timestamp: new Date().toISOString(),
+    runId,
+    event: previous ? "run_resumed" : "run_started",
+    details: { completedCycles }
+  });
+
+  const shutdown = new AbortController();
+  const stop = () => shutdown.abort();
+  process.once("SIGINT", stop);
+  process.once("SIGTERM", stop);
+
+  try {
+    while (!shutdown.signal.aborted && Date.now() < deadline) {
+      const issues = await github.listOpenIssues(config.targetRepository, shutdown.signal);
+      const summary = summarizeIssues(issues);
+      lastIssueNumbers = summary.map(issue => issue.number);
+      completedCycles += 1;
+
+      await persistence.appendEvent({
+        timestamp: new Date().toISOString(),
+        runId,
+        event: "issue_scan_completed",
+        details: {
+          cycle: completedCycles,
+          issueCount: summary.length,
+          criticalCount: summary.filter(issue => issue.priority === "critical").length,
+          highCount: summary.filter(issue => issue.priority === "high").length
+        }
+      });
+
+      await persistence.saveCheckpoint({
+        schemaVersion: 1,
+        runId,
+        startedAt,
+        lastCompletedAt: new Date().toISOString(),
+        completedCycles,
+        lastIssueNumbers
+      });
+
+      console.log(JSON.stringify({
+        runId,
+        cycle: completedCycles,
+        targetRepository: config.targetRepository,
+        openIssues: summary.length,
+        priorities: summary.reduce<Record<string, number>>((counts, issue) => {
+          counts[issue.priority] = (counts[issue.priority] ?? 0) + 1;
+          return counts;
+        }, {})
+      }));
+
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) break;
+      await delay(Math.min(config.pollIntervalMs, remaining), undefined, { signal: shutdown.signal }).catch(() => undefined);
+    }
+  } finally {
+    await persistence.appendEvent({
+      timestamp: new Date().toISOString(),
+      runId,
+      event: "run_stopped",
+      details: { completedCycles }
+    });
+    process.removeListener("SIGINT", stop);
+    process.removeListener("SIGTERM", stop);
+  }
+}
+
+main().catch(error => {
+  const message = error instanceof Error ? error.message : "Unknown runtime failure";
+  console.error(`DevNight Guardian stopped: ${message}`);
+  process.exitCode = 1;
+});
