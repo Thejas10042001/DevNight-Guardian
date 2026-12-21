@@ -1,29 +1,28 @@
 # Architecture
 
-## Current implementation
+## Implemented in the current branch
 
-The initial scaffold contains:
+- GitHub REST client reads open issues and excludes pull requests.
+- Deterministic triage assigns critical, high, normal, or low priority.
+- Two specialist agents are defined with Future AGI Omega: Repository Scout and Maintenance Worker.
+- Each specialist is submitted through Omega's durable-run controller and processed by a durable worker backed by a file store.
+- Atomic JSON checkpoints and append-only JSONL run events record monitoring progress.
+- GitHub Actions runs TypeScript type-checking and unit tests.
 
-- Configuration validation for the GitHub target, model selection, and runtime duration.
-- A GitHub REST client that reads open issues and excludes pull requests.
-- Deterministic priority classification.
-- Atomic JSON checkpoint persistence and append-only JSONL event logs.
-- A polling loop that can resume its cycle count from the last checkpoint.
-- Unit tests for issue classification.
+The Maintenance Worker currently produces an investigation plan only. It does not edit a target repository, create a branch, or open a pull request. Actual coding-agent delegation and Tirion integration are not implemented.
 
-This scaffold is not yet an Omega multi-agent implementation. The next implementation stage must replace the direct polling loop with documented Omega durable workflows and specialist agents.
+## Target workflow
 
-## Target architecture
-
-1. **Repository Scout** — reads open issues, removes pull-request entries, classifies priority, and identifies likely duplicates for human review.
-2. **Maintenance Worker** — receives an approved task, uses a coding worker to investigate a fix on a dedicated branch, and runs repository tests.
-3. **Independent verifier** — checks the diff, test output, and SonarQube quality-gate result. It must not modify the change it verifies.
-4. **Approval boundary** — records a pending human decision. No direct pushes to the default branch and no automatic merges.
-5. **Durable supervisor** — stores workflow checkpoints, resumes incomplete work after restart, applies bounded retries, and emits append-only run events.
+1. **Repository Scout** — inspect issue snapshots, classify priority, and flag likely duplicates for human review.
+2. **Maintenance Worker** — prepare a bounded investigation plan for a selected issue.
+3. **Coding worker integration** — future stage: delegate approved code changes to the required coding tool, on an isolated branch.
+4. **Independent verifier** — future stage: run tests and inspect SonarQube quality-gate results independently.
+5. **Human approval** — review pull requests. No direct pushes to the default branch and no automatic merges.
 
 ## Persistence contract
 
-- `runs/checkpoint.json` is atomically replaced after a completed scan cycle.
+- Omega durable jobs are stored in `.omega/durable-runs.json`.
+- The monitoring checkpoint is atomically replaced at `runs/checkpoint.json`.
 - `runs/events.jsonl` is append-only.
 - Logs contain identifiers and counts, not access tokens or issue bodies.
 - A resumed process records a `run_resumed` event.
