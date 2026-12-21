@@ -5,6 +5,7 @@ export interface GitHubIssue {
   state: string;
   created_at: string;
   updated_at: string;
+  body?: string | null;
   labels: Array<{ name: string }>;
   pull_request?: unknown;
 }
