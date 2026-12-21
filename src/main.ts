@@ -6,6 +6,7 @@ import { GitHubClient } from "./github.js";
 import { RunPersistence } from "./persistence.js";
 import { summarizeIssues } from "./classify.js";
 import { runOmegaCycle } from "./omega-runtime.js";
+import { writeMorningReport } from "./report.js";
 
 async function main(): Promise<void> {
   const config = loadConfig();
@@ -26,7 +27,7 @@ async function main(): Promise<void> {
     details: { completedCycles }
   });
 
-  const shutdown = new AbortController();
+  await persistence.saveCheckpoint({\n    schemaVersion: 1,\n    runId,\n    startedAt,\n    lastCompletedAt: previous?.lastCompletedAt ?? startedAt,\n    completedCycles,\n    lastIssueNumbers\n  });\n\n  const shutdown = new AbortController();
   const stop = () => shutdown.abort();
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);
@@ -52,6 +53,16 @@ async function main(): Promise<void> {
           omegaScout: "completed",
           omegaMaintenancePlan: "completed"
         }
+      });
+
+      await writeMorningReport({
+        runId,
+        repository: config.targetRepository,
+        generatedAt: new Date().toISOString(),
+        completedCycles,
+        issues: summary,
+        scoutReport: omega.scoutReport,
+        maintenancePlan: omega.maintenancePlan
       });
 
       await persistence.saveCheckpoint({
