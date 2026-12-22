@@ -17,6 +17,20 @@ export interface RunEvent {
   details?: Record<string, string | number | boolean | null>;
 }
 
+
+export function checkpointIsActive(
+  checkpoint: RunCheckpoint,
+  now = Date.now(),
+  maxRuntimeHours = 6
+): boolean {
+  const startedAt = Date.parse(checkpoint.startedAt);
+  if (!Number.isFinite(startedAt)) throw new Error("Checkpoint start time is invalid.");
+  if (!Number.isFinite(maxRuntimeHours) || maxRuntimeHours <= 0) {
+    throw new Error("Maximum runtime must be a positive number.");
+  }
+  return now < startedAt + maxRuntimeHours * 60 * 60 * 1000;
+}
+
 export class RunPersistence {
   constructor(private readonly directory = "runs") {}
 
