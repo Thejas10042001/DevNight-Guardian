@@ -27,12 +27,16 @@ function validateCheckpoint(value: unknown): RunCheckpoint {
   }
 
   const checkpoint = value as Partial<RunCheckpoint>;
+  if (!isValidTimestamp(checkpoint.startedAt)) {
+    throw new Error("Checkpoint start time is invalid.");
+  }
+  if (!isValidTimestamp(checkpoint.lastCompletedAt)) {
+    throw new Error("Checkpoint last-completed time is invalid.");
+  }
   if (
     checkpoint.schemaVersion !== 1
     || typeof checkpoint.runId !== "string"
     || checkpoint.runId.trim() === ""
-    || !isValidTimestamp(checkpoint.startedAt)
-    || !isValidTimestamp(checkpoint.lastCompletedAt)
     || typeof checkpoint.completedCycles !== "number"
     || !Number.isSafeInteger(checkpoint.completedCycles)
     || checkpoint.completedCycles < 0
