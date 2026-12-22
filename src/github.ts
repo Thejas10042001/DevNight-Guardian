@@ -54,9 +54,7 @@ export class GitHubClient {
   }
 
   async listOpenIssues(repository: string, signal?: AbortSignal): Promise<GitHubIssue[]> {
-    if (!/^[\w.-]+\/[\w.-]+$/.test(repository)) {
-      throw new Error("Repository must use owner/name format.");
-    }
+    assertRepositoryName(repository);
 
     const issues: GitHubIssue[] = [];
     // Bound each scan to 500 issues to avoid unbounded API use on very large repositories.
@@ -91,6 +89,7 @@ export class GitHubClient {
   }
 
   async searchRepositoryFiles(repository: string, query: string): Promise<RepositoryFileSearchResult> {
+    assertRepositoryName(repository);
     const normalizedQuery = query.trim().toLowerCase();
     if (!normalizedQuery || normalizedQuery.includes(".env")) {
       throw new Error("Provide a non-empty source-file search term.");
@@ -121,6 +120,7 @@ export class GitHubClient {
   }
 
   async readRepositoryFile(repository: string, path: string): Promise<{ path: string; content: string; truncated: boolean }> {
+    assertRepositoryName(repository);
     const normalizedPath = path.trim().split(String.fromCharCode(92)).join("/");
     if (!normalizedPath || normalizedPath.startsWith("/") || normalizedPath.split("/").includes("..")
       || isSensitivePath(normalizedPath)) {
