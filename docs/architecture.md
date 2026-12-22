@@ -9,9 +9,11 @@
 - Omega durable runs use stale-run recovery; atomic JSON checkpoints and append-only JSONL events record monitoring progress.
 - Omega Memory persists prior scan summaries in an encrypted file store and supplies bounded historical context to agents.
 - A generated morning report summarizes the latest cycle in Asia/Kolkata time.
-- GitHub Actions runs TypeScript type-checking and unit tests.
+- Omega model routing is configurable: hosted OpenAI or local Ollama (`ollama:<model>`).
+- Expired monitoring windows are marked and a fresh run window starts instead of remaining stuck on an old checkpoint.
+- GitHub Actions runs TypeScript type-checking and unit tests and can provision Ollama for a local-model run.
 
-The Maintenance Worker currently produces an investigation plan only. It does not edit a target repository, create a branch, or open a pull request. Actual coding-agent delegation and Tirion integration are not implemented.
+The Maintenance Worker currently produces an investigation plan only. It does not edit a target repository, create a branch, or open a pull request. Tirion has not yet been used to build or operate this repository; actual Tirion coding-agent delegation is not implemented.
 
 ## Target workflow
 
@@ -27,7 +29,8 @@ The Maintenance Worker currently produces an investigation plan only. It does no
 - The monitoring checkpoint is atomically replaced at `runs/checkpoint.json`.
 - `runs/events.jsonl` is append-only.
 - Logs contain identifiers and counts, not access tokens or issue bodies.
-- A resumed process records a `run_resumed` event.
+- A process that resumes inside the six-hour window records a `run_resumed` event.
+- An expired checkpoint records `run_window_expired` and begins a new run window.
 - Runtime evidence is valid only when produced by a real execution.
 
 ## Safety boundary
