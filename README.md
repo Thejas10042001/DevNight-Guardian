@@ -23,7 +23,7 @@ Autonomous, safety-first GitHub repository maintenance with durable agent workfl
 - **Verifier (planned):** independently run tests and inspect the SonarQube quality-gate result.
 - **Human approval:** review and approve pull requests. The system must never push directly to `main` or merge automatically.
 
-The Maintenance Worker currently produces an investigation plan; it does not edit code or open pull requests. See [architecture](docs/architecture.md). For the required local Tirion setup and evidence checklist, see [Tirion setup](docs/TIRION_SETUP.md).
+The Maintenance Worker currently produces an investigation plan; it does not edit code or open pull requests. Tirion is an external coding agent guided by the repository-root [AGENTS.md](AGENTS.md); it is not an in-process Omega SDK. You can use Tirion from a cloud Linux workspace through GitHub Codespaces without installing build tools on your phone. See [Tirion setup](docs/TIRION_SETUP.md) and [architecture](docs/architecture.md).
 
 ## Requirements
 
@@ -97,7 +97,7 @@ See [SECURITY.md](SECURITY.md).
 
 ## Hackathon evidence
 
-The six-hour runtime workflow is configured but has not yet been executed. Real unattended-run logs, crash-recovery evidence, and a passing SonarQube quality gate must come from actual runs; no evidence is fabricated. The workflow does not provide Tirion integration, and this implementation alone does not satisfy the hackathon's Tirion requirement.
+The six-hour runtime workflow is configured but has not yet been executed. Real unattended-run logs, crash-recovery evidence, and a passing SonarQube quality gate must come from actual runs; no evidence is fabricated. The repository includes Tirion project instructions and a Codespaces setup guide, but Tirion has not yet been run against this repository. A genuine Tirion session and its build evidence are still required; this documentation alone does not prove Tirion usage.
 
 ## License
 
