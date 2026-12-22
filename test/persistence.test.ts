@@ -70,3 +70,55 @@ test("rejects a malformed checkpoint timestamp", () => {
   };
   assert.throws(() => checkpointIsActive(checkpoint), /Checkpoint start time is invalid/);
 });
+
+
+test("rejects checkpoints with invalid cycle counts or issue numbers", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "devnight-guardian-invalid-"));
+  try {
+    const persistence = new RunPersistence(directory);
+    const invalid = {
+      schemaVersion: 1 as const,
+      runId: "invalid-run",
+      startedAt: "2026-12-22T00:00:00.000Z",
+      lastCompletedAt: "2026-12-22T00:01:00.000Z",
+      completedCycles: -1,
+      lastIssueNumbers: [12]
+    };
+    await assert.rejects(
+      () => persistence.saveCheckpoint(invalid),
+      /unsupported or invalid shape/
+    );
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("rejects checkpoints whose completion timestamp precedes their start", async () => {
+  const checkpoint = {
+    schemaVersion: 1 as const,
+    runId: "time-order-run",
+    startedAt: "2026-12-22T01:00:00.000Z",
+    lastCompletedAt: "2026-12-22T00:59:00.000Z",
+    completedCycles: 1,
+    lastIssueNumbers: []
+  };
+  assert.throws(
+    () => checkpointIsActive(checkpoint),
+    /completion time cannot be earlier/
+  );
+});
+
+test("rejects malformed issue numbers in a checkpoint", () => {
+  const checkpoint = {
+    schemaVersion: 1 as const,
+    runId: "bad-issues-run",
+    startedAt: "2026-12-22T00:00:00.000Z",
+    lastCompletedAt: "2026-12-22T00:01:00.000Z",
+    completedCycles: 1,
+    lastIssueNumbers: [1, 0, -2]
+  };
+  assert.throws(
+    () => checkpointIsActive(checkpoint),
+    /unsupported or invalid shape/
+  );
+});
