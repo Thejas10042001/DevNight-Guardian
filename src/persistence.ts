@@ -17,18 +17,51 @@ export interface RunEvent {
   details?: Record<string, string | number | boolean | null>;
 }
 
+function isValidTimestamp(value: unknown): value is string {
+  return typeof value === "string" && value.trim() !== "" && Number.isFinite(Date.parse(value));
+}
+
+function validateCheckpoint(value: unknown): RunCheckpoint {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error("Checkpoint has an unsupported or invalid shape.");
+  }
+
+  const checkpoint = value as Partial<RunCheckpoint>;
+  if (
+    checkpoint.schemaVersion !== 1
+    || typeof checkpoint.runId !== "string"
+    || checkpoint.runId.trim() === ""
+    || !isValidTimestamp(checkpoint.startedAt)
+    || !isValidTimestamp(checkpoint.lastCompletedAt)
+    || typeof checkpoint.completedCycles !== "number"
+    || !Number.isSafeInteger(checkpoint.completedCycles)
+    || checkpoint.completedCycles < 0
+    || !Array.isArray(checkpoint.lastIssueNumbers)
+    || !checkpoint.lastIssueNumbers.every(
+      issueNumber => Number.isSafeInteger(issueNumber) && issueNumber > 0
+    )
+  ) {
+    throw new Error("Checkpoint has an unsupported or invalid shape.");
+  }
+
+  if (Date.parse(checkpoint.lastCompletedAt) < Date.parse(checkpoint.startedAt)) {
+    throw new Error("Checkpoint completion time cannot be earlier than its start time.");
+  }
+
+  return checkpoint as RunCheckpoint;
+}
 
 export function checkpointIsActive(
   checkpoint: RunCheckpoint,
   now = Date.now(),
   maxRuntimeHours = 6
 ): boolean {
-  const startedAt = Date.parse(checkpoint.startedAt);
-  if (!Number.isFinite(startedAt)) throw new Error("Checkpoint start time is invalid.");
+  const validated = validateCheckpoint(checkpoint);
+  if (!Number.isFinite(now)) throw new Error("Current time must be a valid timestamp.");
   if (!Number.isFinite(maxRuntimeHours) || maxRuntimeHours <= 0) {
     throw new Error("Maximum runtime must be a positive number.");
   }
-  return now < startedAt + maxRuntimeHours * 60 * 60 * 1000;
+  return now < Date.parse(validated.startedAt) + maxRuntimeHours * 60 * 60 * 1000;
 }
 
 export class RunPersistence {
@@ -41,14 +74,7 @@ export class RunPersistence {
   async loadCheckpoint(): Promise<RunCheckpoint | null> {
     try {
       const content = await readFile(this.checkpointPath(), "utf8");
-      const parsed: unknown = JSON.parse(content);
-      if (typeof parsed !== "object" || parsed === null) return null;
-      const value = parsed as Partial<RunCheckpoint>;
-      if (value.schemaVersion !== 1 || typeof value.runId !== "string"
-        || typeof value.completedCycles !== "number" || !Array.isArray(value.lastIssueNumbers)) {
-        throw new Error("Checkpoint has an unsupported or invalid shape.");
-      }
-      return value as RunCheckpoint;
+      return validateCheckpoint(JSON.parse(content) as unknown);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
       throw error;
@@ -56,10 +82,11 @@ export class RunPersistence {
   }
 
   async saveCheckpoint(checkpoint: RunCheckpoint): Promise<void> {
+    const validated = validateCheckpoint(checkpoint);
     await mkdir(this.directory, { recursive: true });
     const destination = this.checkpointPath();
-    const temporary = `${destination}.tmp`;
-    await writeFile(temporary, JSON.stringify(checkpoint, null, 2) + "\n", { mode: 0o600 });
+    const temporary = `${destination}.${process.pid}.tmp`;
+    await writeFile(temporary, JSON.stringify(validated, null, 2) + "\n", { mode: 0o600 });
     await rename(temporary, destination);
   }
 
