@@ -30,7 +30,12 @@ function isSensitivePath(path: string): boolean {
     && /\.(?:json|ya?ml|toml)$/i.test(basename);
 }
 
-function assertRepositoryName(repository: string): void {\n  if (!/^[\\w.-]+\\/[\\w.-]+$/.test(repository)) {\n    throw new Error("Repository must use owner/name format.");\n  }\n}\n\nexport class GitHubClient {
+function assertRepositoryName(repository: string): void {
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repository)) {
+    throw new Error("Repository must use owner/name format.");
+  }
+}
+\nexport class GitHubClient {
   constructor(private readonly token: string) {}
 
   private headers(): HeadersInit {
