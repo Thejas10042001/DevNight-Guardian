@@ -66,7 +66,7 @@ jobs:
             exit 1
           fi
       - name: Install and start Ollama
-        if: startsWith(github.event.inputs.model, 'ollama:')
+        if: startsWith(env.OMEGA_MODEL, 'ollama:')
         shell: bash
         run: |
           curl -fsSL https://ollama.com/install.sh | sh
