@@ -10,27 +10,45 @@ permissions:
   contents: read
 
 jobs:
-  analysis:
+  configuration:
+    name: Check SonarQube configuration
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    outputs:
+      configured: ${{ steps.check.outputs.configured }}
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
       SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
       SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
     steps:
+      - name: Report whether analysis can run
+        id: check
+        shell: bash
+        run: |
+          if [ -n "$SONAR_TOKEN" ] && [ -n "$SONAR_ORGANIZATION" ] && [ -n "$SONAR_PROJECT_KEY" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "SonarQube Cloud is configured; the quality-gate scan will run."
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::SonarQube scan NOT RUN. Configure SONAR_TOKEN, SONAR_ORGANIZATION, and SONAR_PROJECT_KEY."
+          fi
+
+  analysis:
+    name: SonarQube Cloud analysis and quality gate
+    needs: configuration
+    if: needs.configuration.outputs.configured == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Explain skipped analysis when project is not configured
-        if: env.SONAR_TOKEN == '' || env.SONAR_ORGANIZATION == '' || env.SONAR_PROJECT_KEY == ''
-        run: echo "SonarQube Cloud scan skipped. Configure SONAR_TOKEN, SONAR_ORGANIZATION and SONAR_PROJECT_KEY in repository settings."
       - name: Run SonarQube Cloud analysis and wait for the quality gate
-        if: env.SONAR_TOKEN != '' && env.SONAR_ORGANIZATION != '' && env.SONAR_PROJECT_KEY != ''
         uses: SonarSource/sonarqube-scan-action@v9.0.0
         with:
           args: >
             -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
             -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
+            -Dsonar.qualitygate.wait=true
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
