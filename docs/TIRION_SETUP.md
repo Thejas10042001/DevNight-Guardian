@@ -1,75 +1,57 @@
 # Tirion setup and project handoff
 
-This guide explains how to use Tirion with this repository. Tirion is an external coding agent; Omega remains the durable agent runtime inside DevNight Guardian. The project instructions for Tirion are in the repository-root `AGENTS.md`.
+Tirion is an external coding agent by Sonar. Omega remains the durable agent runtime inside DevNight Guardian. The repository-root `AGENTS.md` gives Tirion project-specific architecture and safety instructions.
 
-## Option A: Use GitHub Codespaces from a phone (no local build tools)
+## Run Tirion through GitHub Actions (no laptop or Codespaces)
 
-GitHub Codespaces runs a Linux development environment in the cloud. You can open its browser editor and terminal from your Redmi; the phone does not compile or host the project.
+This repository includes a manually triggered, read-only Tirion review workflow at `.github/workflows/tirion-review.yml`. It installs Tirion on a temporary GitHub-hosted runner, asks it to inspect the repository in Ask mode, and saves the real result as a workflow artifact. It does not edit the repository or open pull requests.
 
-1. Open https://github.com/Thejas10042001/DevNight-Guardian.
-2. Tap the green **Code** button.
-3. Open the **Codespaces** tab.
-4. If GitHub offers it, tap **Create codespace on main**. Wait for the cloud workspace to finish starting.
-5. In Codespaces, open **Terminal → New Terminal**.
-6. Install Tirion's Linux CLI using the official installer:
+### One-time setup on your Redmi
 
-   ```bash
-   curl -fsSL https://raw.githubusercontent.com/tirioncode/tirion/main/install.sh | sh
-   ```
+1. Create or use an OpenAI API key from your OpenAI Platform account. API usage may be billed separately from a ChatGPT subscription.
+2. Open https://github.com/Thejas10042001/DevNight-Guardian/settings/secrets/actions
+3. Under **Repository secrets**, tap **New repository secret**.
+4. Set the name to exactly `TIRION_OPENAI_KEY`.
+5. Paste the API key into the value field and save it. Never paste the key into chat, a source file, an issue, or a commit.
+6. If you do not want API charges, do not add the key and do not run the workflow.
 
-7. If the terminal says `tirion` is not found, close that terminal and open a new one, then check:
+### Start a review
 
-   ```bash
-   tirion --version
-   ```
+1. Open https://github.com/Thejas10042001/DevNight-Guardian/actions/workflows/tirion-review.yml
+2. Tap **Run workflow**.
+3. Keep the branch as `main`, then tap the green **Run workflow** button.
+4. Open the new run and wait for it to finish.
+5. Under **Artifacts**, download `tirion-review-[run-id]`. It contains `tirion-review.md` and the machine-readable result JSON when Tirion completes.
 
-8. Start Tirion from the repository folder:
+A successful artifact is evidence of a real Tirion run. A failed or skipped run is not successful evidence; read the job log for the actual reason. Do not claim Tirion ran until the workflow has completed successfully and its output has been inspected.
 
-   ```bash
-   tirion
-   ```
+## Cost and credentials
 
-9. Follow Tirion's setup prompts to choose a model provider and model. A provider API key may incur charges according to that provider. Never paste a key into chat, source code, or a GitHub commit. Use Tirion's protected credential setup.
-10. Keep the first task read-only: ask Tirion to inspect the project and report findings. Review any proposed edits before accepting them.
-
-Codespaces availability and included usage depend on your GitHub account and current plan. If GitHub does not show a Codespaces option or asks for billing, stop there and tell me; do not enable paid billing without checking first.
-
-## Option B: Use Tirion on a computer
-
-Install Tirion using the official installer for your operating system:
-
-- macOS/Linux: `curl -fsSL https://raw.githubusercontent.com/tirioncode/tirion/main/install.sh | sh`
-- Windows PowerShell: see the current instructions at https://www.tirioncode.com/docs/
-
-Open a terminal in the cloned repository and run `tirion`.
-
-## First Tirion task
-
-The root `AGENTS.md` contains project-specific architecture, security boundaries, and review rules. Start with this read-only prompt:
-
-> Inspect DevNight Guardian as an independent senior engineer. Read README.md, docs/architecture.md, package.json, src/config.ts, src/main.ts, src/omega-runtime.ts, src/persistence.ts, and relevant tests. Do not read .env, .env.* files, credentials, API keys, tokens, or secret files. Do not print secrets. Identify correctness, reliability, security, and test-coverage risks. Do not edit files, push commits, open or merge pull requests, or trigger the six-hour workflow. Return a prioritized findings report with file paths and evidence. Do not claim tests ran unless you actually ran them.
-
-Only after reviewing the findings, ask Tirion to implement one small, approved fix on a separate branch, add regression tests, and rerun type-checking and tests. Review the complete diff before accepting it.
+- The GitHub Actions workflow uses a temporary GitHub-hosted Linux runner. It does not require Codespaces.
+- Tirion is free software, but the selected model provider may charge for API usage. The workflow requires the `TIRION_OPENAI_KEY` repository secret and will fail early if it is missing.
+- The key is passed only as an Actions secret environment variable and referenced by Tirion's user settings. It is never written into the repository.
+- Do not reuse a revoked or exposed key. Create a new key if needed and monitor provider usage.
 
 ## Omega + Tirion responsibilities
 
 - **Omega** runs the application's durable Repository Scout and Maintenance Worker agents.
-- **Tirion** is an external engineering agent that can inspect and edit the repository in a developer workspace.
-- `AGENTS.md` gives Tirion repository-specific instructions.
-- This is a human-supervised handoff, not a direct in-process SDK connection. Do not describe Tirion as running inside the deployed Omega application.
+- **Tirion** is an external engineering agent. The Actions workflow runs it as a read-only repository reviewer.
+- `AGENTS.md` provides project-specific instructions to Tirion.
+- This is a CI handoff, not a direct in-process Tirion SDK connection. Do not describe Tirion as running inside the deployed Omega application.
+- The current Maintenance Worker prepares an investigation plan; it does not implement code changes or create pull requests.
 
 ## Evidence to retain
 
 For genuine hackathon evidence, retain:
 
-- Tirion version and model/provider used (never disclose credentials).
-- A screenshot or recording showing Tirion working in this repository.
-- The actual prompt and Tirion's response.
-- The branch/commit containing any Tirion-authored changes.
-- Actual type-check and test output after those changes.
+- The successful GitHub Actions run URL.
+- The Tirion review artifact and its actual findings.
+- The session ID and outcome reported by Tirion.
+- The workflow job log showing Tirion executed.
+- Any later Tirion-authored changes only when a separate, approved workflow actually creates and tests them.
 
 Do not fabricate screenshots, logs, usage reports, or claims that Tirion was used.
 
-## Current project limitations
+## Current limitations
 
-Tirion has not yet been run against this repository, so no Tirion-assisted build evidence exists yet. The Maintenance Worker currently prepares an investigation plan; it does not implement code changes or create pull requests. A real six-hour runtime and crash/restart demonstration are also still outstanding.
+The workflow is configured but has not yet been run. No Tirion execution evidence exists until the user adds the provider secret and manually starts the workflow. The review workflow is intentionally read-only. A separate human-reviewed implementation workflow would be needed before allowing Tirion to modify code.
