@@ -23,7 +23,7 @@ Autonomous, safety-first GitHub repository maintenance with durable agent workfl
 - **Verifier (planned):** independently run tests and inspect the SonarQube quality-gate result.
 - **Human approval:** review and approve pull requests. The system must never push directly to `main` or merge automatically.
 
-The Maintenance Worker currently produces an investigation plan; it does not edit code or open pull requests. See [architecture](docs/architecture.md).
+The Maintenance Worker currently produces an investigation plan; it does not edit code or open pull requests. See [architecture](docs/architecture.md). For the required local Tirion setup and evidence checklist, see [Tirion setup](docs/TIRION_SETUP.md).
 
 ## Requirements
 
