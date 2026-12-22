@@ -2,7 +2,7 @@
 
 Autonomous, safety-first GitHub repository maintenance with durable agent workflows.
 
-> **Status:** Initial implementation committed on a feature branch. GitHub issue scanning, deterministic triage, two Omega durable agents, local checkpoint persistence, tests, CI, and SonarQube configuration are present. Coding-tool delegation, SonarQube execution, successful CI, and six-hour runtime evidence are not yet verified.
+> **Status:** The implementation is on `main`. GitHub issue scanning, deterministic triage, two Omega durable agents, local checkpoint persistence, model routing (OpenAI or Ollama), tests, and a six-hour workflow are present. A real six-hour run, successful SonarQube quality gate, and Tirion-assisted build evidence are not yet verified.
 
 ## Current capabilities
 
@@ -14,13 +14,13 @@ Autonomous, safety-first GitHub repository maintenance with durable agent workfl
 - Append timestamped JSONL runtime events.
 - Resume the polling cycle after a process restart.
 - Run TypeScript type-checking and unit tests in GitHub Actions.
-- A six-hour GitHub Actions runtime workflow is prepared for manual or scheduled execution. It requires `OPENAI_API_KEY` and records console output, checkpoints, events, and reports as a downloadable workflow artifact.
+- A six-hour GitHub Actions runtime workflow supports OpenAI or a locally provisioned Ollama model and records console output, checkpoints, events, and reports as a downloadable workflow artifact.
 
 ## Planned agent workflow
 
 - **Repository Scout:** inspect issues, classify priority, and flag likely duplicates for human review.
 - **Maintenance Worker:** inspect relevant repository files through read-only tools and prepare a precise fix plan for human review.
-- **Verifier:** run tests and inspect the SonarQube quality-gate result independently.
+- **Verifier (planned):** independently run tests and inspect the SonarQube quality-gate result.
 - **Human approval:** review and approve pull requests. The system must never push directly to `main` or merge automatically.
 
 The Maintenance Worker currently produces an investigation plan; it does not edit code or open pull requests. See [architecture](docs/architecture.md).
