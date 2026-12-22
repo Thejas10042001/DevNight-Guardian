@@ -49,7 +49,7 @@ export class GitHubClient {
   }
 
   async listOpenIssues(repository: string, signal?: AbortSignal): Promise<GitHubIssue[]> {
-    if (!/^[\\w.-]+\\/[\\w.-]+$/.test(repository)) {
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repository)) {
       throw new Error("Repository must use owner/name format.");
     }
 
