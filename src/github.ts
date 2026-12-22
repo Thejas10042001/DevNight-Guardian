@@ -35,7 +35,7 @@ function assertRepositoryName(repository: string): void {
     throw new Error("Repository must use owner/name format.");
   }
 }
-\nexport class GitHubClient {
+export class GitHubClient {
   constructor(private readonly token: string) {}
 
   private headers(): HeadersInit {
