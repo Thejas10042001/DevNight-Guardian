@@ -12,7 +12,25 @@ async function main(): Promise<void> {
   const config = loadConfig();
   const github = new GitHubClient(config.githubToken);
   const persistence = new RunPersistence();
-  const previous = await persistence.loadCheckpoint();
+  const storedCheckpoint = await persistence.loadCheckpoint();
+  const storedStart = storedCheckpoint ? Date.parse(storedCheckpoint.startedAt) : Number.NaN;
+  if (storedCheckpoint && !Number.isFinite(storedStart)) {
+    throw new Error("Checkpoint start time is invalid.");
+  }
+  const storedDeadline = storedCheckpoint
+    ? storedStart + config.maxRuntimeHours * 60 * 60 * 1000
+    : 0;
+  const previous = storedCheckpoint && Date.now() < storedDeadline ? storedCheckpoint : null;
+
+  if (storedCheckpoint && !previous) {
+    await persistence.appendEvent({
+      timestamp: new Date().toISOString(),
+      runId: storedCheckpoint.runId,
+      event: "run_window_expired",
+      details: { completedCycles: storedCheckpoint.completedCycles }
+    });
+  }
+
   const runId = previous?.runId ?? randomUUID();
   const startedAt = previous?.startedAt ?? new Date().toISOString();
   const deadline = Date.parse(startedAt) + config.maxRuntimeHours * 60 * 60 * 1000;
