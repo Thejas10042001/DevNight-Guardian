@@ -30,20 +30,21 @@ The Maintenance Worker currently produces an investigation plan; it does not edi
 - Node.js 22.18 or newer
 - npm
 - A GitHub fine-grained token with read-only access to the target repository
-- An OpenAI API key for the Omega agent stage (the configured model is `openai:gpt-6.3-astra`)
+- A model provider. The default is OpenAI (`openai:gpt-6.3-astra`), but Omega also supports local Ollama models (`ollama:<model>`).
 
-### Why is an OpenAI API key required?
+### Why might an API key be required?
 
-DevNight Guardian uses Omega to run its AI agents. The agents need a model to understand repository issues, reason about priorities, and prepare maintenance plans. In this project, Omega is configured to call OpenAI's `gpt-6.3-astra` model, so an OpenAI API key is required for those model requests.
+DevNight Guardian uses Omega to run its AI agents. Omega needs a language model to analyse repository issues and prepare maintenance plans. The selected model route determines whether an API key is needed:
 
-The GitHub token and OpenAI API key do different jobs:
+- **OpenAI route:** `openai:gpt-6.3-astra` uses `OPENAI_API_KEY`. This is an external API and may incur usage charges.
+- **Local Ollama route:** `ollama:<model>` uses an Ollama server and does not require an OpenAI API key. The model runs on the machine or runner hosting Ollama; available memory and compute limit which models are practical.
+
+The credentials have separate jobs:
 
 - `GITHUB_TOKEN`: reads issues and permitted repository files from GitHub.
-- `OPENAI_API_KEY`: authenticates the AI model calls made by Omega.
+- `OPENAI_API_KEY`: authenticates OpenAI model calls only; it is not required when using local Ollama.
 
-The key is not the agent itself; it authorizes usage of the external model and may incur API charges under the OpenAI API account. Keep it private. For GitHub Actions, save the key as the repository Actions secret named `OPENAI_API_KEY`. Enter only the key value—not `OPENAI_API_KEY=`, quotes, or extra spaces. Never put the key in the README, source code, commits, screenshots, or chat.
-
-If the key is missing or invalid, repository setup and tests can still pass, but the AI agent stage will fail when it tries to contact the model.
+Never put API keys in the README, source code, commits, screenshots, or chat. For GitHub Actions, save an OpenAI key as the repository Actions secret named `OPENAI_API_KEY`, entering only the key value—not `OPENAI_API_KEY=`, quotes, or extra spaces.
 
 ## Local setup
 
@@ -58,7 +59,8 @@ If the key is missing or invalid, repository setup and tests can still pass, but
    - `GITHUB_TOKEN`
    - `TARGET_REPOSITORY` (owner/name; the example defaults to the public `psf/requests` repository)
    - `APP_REPOSITORY`
-   - Provider key and `OMEGA_MODEL` for the Omega agents
+   - `OMEGA_MODEL` for the Omega agents (default: `openai:gpt-6.3-astra`)
+   - For OpenAI, set `OPENAI_API_KEY`; alternatively, install Ollama locally, pull a tool-capable model such as `qwen2.5:3b`, and set `OMEGA_MODEL=ollama:qwen2.5:3b`. The local model option does not need an OpenAI key.
 
 3. Configure SonarQube Cloud after creating the project and connecting the GitHub repository. In GitHub repository Settings → Secrets and variables → Actions, add secret `SONAR_TOKEN` and variables `SONAR_ORGANIZATION` and `SONAR_PROJECT_KEY`. The Sonar workflow skips analysis until all three are configured; once configured, it waits for the quality gate.
 
@@ -69,7 +71,11 @@ If the key is missing or invalid, repository setup and tests can still pass, but
    npm test
    ```
 
-5. To run the unattended agent workflow after it is merged into the default branch, open **Actions → Six-hour Guardian Runtime → Run workflow**. Confirm the `OPENAI_API_KEY` repository secret is a newly rotated, valid key. The workflow uses the built-in read-only `GITHUB_TOKEN` to inspect the public target repository and runs for up to six hours. Download its artifact to inspect logs and reports.
+5. To run the unattended agent workflow, open **Actions → Six-hour Guardian Runtime → Run workflow**. Choose the target repository and model route:
+   - `openai:gpt-6.3-astra`: requires a valid, newly rotated `OPENAI_API_KEY` repository secret.
+   - `ollama:qwen2.5:3b`: the workflow installs Ollama and pulls the model; no OpenAI key is required. This uses the GitHub-hosted runner's CPU/RAM and should be evaluated for tool-call quality before relying on it.
+   
+   The workflow uses the built-in read-only `GITHUB_TOKEN` to inspect the public target repository and is configured for up to six hours. Download its artifact to inspect logs and reports. A successful start or short run is not six-hour evidence.
 
 6. Start the current issue-monitoring scaffold:
 
