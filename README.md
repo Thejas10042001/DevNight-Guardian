@@ -30,7 +30,20 @@ The Maintenance Worker currently produces an investigation plan; it does not edi
 - Node.js 22.18 or newer
 - npm
 - A GitHub fine-grained token with read-only access to the target repository
-- A model-provider API key for the Omega agent stage
+- An OpenAI API key for the Omega agent stage (the configured model is `openai:gpt-6.3-astra`)
+
+### Why is an OpenAI API key required?
+
+DevNight Guardian uses Omega to run its AI agents. The agents need a model to understand repository issues, reason about priorities, and prepare maintenance plans. In this project, Omega is configured to call OpenAI's `gpt-6.3-astra` model, so an OpenAI API key is required for those model requests.
+
+The GitHub token and OpenAI API key do different jobs:
+
+- `GITHUB_TOKEN`: reads issues and permitted repository files from GitHub.
+- `OPENAI_API_KEY`: authenticates the AI model calls made by Omega.
+
+The key is not the agent itself; it authorizes usage of the external model and may incur API charges under the OpenAI API account. Keep it private. For GitHub Actions, save the key as the repository Actions secret named `OPENAI_API_KEY`. Enter only the key value—not `OPENAI_API_KEY=`, quotes, or extra spaces. Never put the key in the README, source code, commits, screenshots, or chat.
+
+If the key is missing or invalid, repository setup and tests can still pass, but the AI agent stage will fail when it tries to contact the model.
 
 ## Local setup
 
