@@ -49,23 +49,40 @@ export class GitHubClient {
   }
 
   async listOpenIssues(repository: string, signal?: AbortSignal): Promise<GitHubIssue[]> {
-    const url = new URL("https://api.github.com/repos/" + repository + "/issues");
-    url.searchParams.set("state", "open");
-    url.searchParams.set("per_page", "100");
-    url.searchParams.set("sort", "updated");
-    url.searchParams.set("direction", "desc");
+    if (!/^[\\w.-]+\\/[\\w.-]+$/.test(repository)) {
+      throw new Error("Repository must use owner/name format.");
+    }
 
-    const payload = await this.json(url.toString(), signal);
-    if (!Array.isArray(payload)) throw new Error("GitHub returned an unexpected issue response.");
+    const issues: GitHubIssue[] = [];
+    // Bound each scan to 500 issues to avoid unbounded API use on very large repositories.
+    for (let page = 1; page <= 5; page += 1) {
+      const url = new URL("https://api.github.com/repos/" + repository + "/issues");
+      url.searchParams.set("state", "open");
+      url.searchParams.set("per_page", "100");
+      url.searchParams.set("page", String(page));
+      url.searchParams.set("sort", "updated");
+      url.searchParams.set("direction", "desc");
 
-    return payload.filter((item): item is GitHubIssue => {
-      if (typeof item !== "object" || item === null) return false;
-      const candidate = item as Record<string, unknown>;
-      return typeof candidate.number === "number"
-        && typeof candidate.title === "string"
-        && typeof candidate.html_url === "string"
-        && !("pull_request" in candidate);
-    });
+      const payload = await this.json(url.toString(), signal);
+      if (!Array.isArray(payload)) throw new Error("GitHub returned an unexpected issue response.");
+      const pageIssues = payload.filter((item): item is GitHubIssue => {
+        if (typeof item !== "object" || item === null) return false;
+        const candidate = item as Record<string, unknown>;
+        return typeof candidate.number === "number"
+          && typeof candidate.title === "string"
+          && typeof candidate.html_url === "string"
+          && !("pull_request" in candidate);
+      }).map(issue => ({
+        ...issue,
+        labels: Array.isArray(issue.labels)
+          ? issue.labels.filter(label => typeof label?.name === "string").map(label => ({ name: label.name }))
+          : []
+      }));
+      issues.push(...pageIssues);
+      if (payload.length < 100) break;
+    }
+
+    return issues;
   }
 
   async searchRepositoryFiles(repository: string, query: string): Promise<RepositoryFileSearchResult> {
