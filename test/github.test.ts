@@ -70,3 +70,9 @@ test("rejects malformed repository names before making a request", async () => {
   const github = new GitHubClient("test-token");
   await assert.rejects(github.listOpenIssues("not-a-repository"), /owner\/name format/);
 });
+
+test("validates repository names before search and file reads", async () => {
+  const github = new GitHubClient("test-token");
+  await assert.rejects(github.searchRepositoryFiles("owner/repo?redirect=evil", "src"), /owner\/name format/);
+  await assert.rejects(github.readRepositoryFile("owner/repo#fragment", "src/main.ts"), /owner\/name format/);
+});
