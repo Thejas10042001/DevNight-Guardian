@@ -7,6 +7,10 @@ on:
         description: "Public GitHub repository to monitor (owner/name)"
         required: false
         default: "psf/requests"
+      model:
+        description: "Omega model route (OpenAI or local Ollama)"
+        required: false
+        default: "openai:gpt-6.3-astra"
   # Optional recurring run. Manual dispatch is recommended for the hackathon evidence run.
   schedule:
     - cron: "0 18 * * *"
@@ -28,7 +32,8 @@ jobs:
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       TARGET_REPOSITORY: ${{ github.event.inputs.target_repository || 'psf/requests' }}
       APP_REPOSITORY: ${{ github.repository }}
-      OMEGA_MODEL: openai:gpt-6.3-astra
+      OMEGA_MODEL: ${{ github.event.inputs.model || 'openai:gpt-6.3-astra' }}
+      OLLAMA_HOST: http://127.0.0.1:11434
       POLL_INTERVAL_MS: "900000"
       MAX_RUNTIME_HOURS: "6"
     steps:
@@ -38,21 +43,41 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22.18"
-      - name: Validate required secrets
+      - name: Validate model credentials
         shell: bash
         run: |
-          if [ -z "$OPENAI_API_KEY" ]; then
-            echo "::error::OPENAI_API_KEY repository secret is missing."
+          if [[ "$OMEGA_MODEL" == ollama:* ]]; then
+            echo "Local Ollama selected; no OpenAI API key is required."
+          elif [[ "$OMEGA_MODEL" == openai:* ]]; then
+            if [ -z "$OPENAI_API_KEY" ]; then
+              echo "::error::OPENAI_API_KEY repository secret is missing for the selected OpenAI model."
+              exit 1
+            fi
+            if [[ "$OPENAI_API_KEY" == =* ]]; then
+              echo "::error::OPENAI_API_KEY starts with '='. Store only the key value; do not include OPENAI_API_KEY=."
+              exit 1
+            fi
+            if [[ "$OPENAI_API_KEY" != "$(printf '%s' "$OPENAI_API_KEY" | xargs)" ]]; then
+              echo "::error::OPENAI_API_KEY has leading or trailing whitespace. Re-save the secret without extra spaces."
+              exit 1
+            fi
+          else
+            echo "::error::This workflow currently supports openai:* and ollama:* model routes."
             exit 1
           fi
-          if [[ "$OPENAI_API_KEY" == =* ]]; then
-            echo "::error::OPENAI_API_KEY starts with '='. Store only the key value in the GitHub secret; do not include 'OPENAI_API_KEY='."
-            exit 1
-          fi
-          if [[ "$OPENAI_API_KEY" != "$(printf '%s' "$OPENAI_API_KEY" | xargs)" ]]; then
-            echo "::error::OPENAI_API_KEY has leading or trailing whitespace. Re-save the secret without extra spaces or newlines."
-            exit 1
-          fi
+      - name: Install and start Ollama
+        if: startsWith(github.event.inputs.model, 'ollama:')
+        shell: bash
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve > /tmp/ollama.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl -fsS "$OLLAMA_HOST/api/tags" >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS "$OLLAMA_HOST/api/tags" >/dev/null || { cat /tmp/ollama.log; exit 1; }
+          MODEL_NAME="${OMEGA_MODEL#ollama:}"
+          ollama pull "$MODEL_NAME"
       - name: Install dependencies
         run: npm install
       - name: Type-check
