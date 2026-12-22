@@ -98,5 +98,6 @@ jobs:
           path: |
             runs/
             reports/
+            .omega/
           if-no-files-found: warn
           retention-days: 14
