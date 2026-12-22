@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { loadConfig } from "./config.js";
 import { GitHubClient } from "./github.js";
-import { RunPersistence } from "./persistence.js";
+import { checkpointIsActive, RunPersistence } from "./persistence.js";
 import { summarizeIssues } from "./classify.js";
 import { runOmegaCycle } from "./omega-runtime.js";
 import { writeMorningReport } from "./report.js";
@@ -13,14 +13,11 @@ async function main(): Promise<void> {
   const github = new GitHubClient(config.githubToken);
   const persistence = new RunPersistence();
   const storedCheckpoint = await persistence.loadCheckpoint();
-  const storedStart = storedCheckpoint ? Date.parse(storedCheckpoint.startedAt) : Number.NaN;
-  if (storedCheckpoint && !Number.isFinite(storedStart)) {
-    throw new Error("Checkpoint start time is invalid.");
-  }
-  const storedDeadline = storedCheckpoint
-    ? storedStart + config.maxRuntimeHours * 60 * 60 * 1000
-    : 0;
-  const previous = storedCheckpoint && Date.now() < storedDeadline ? storedCheckpoint : null;
+  const previous = storedCheckpoint && checkpointIsActive(
+    storedCheckpoint,
+    Date.now(),
+    config.maxRuntimeHours
+  ) ? storedCheckpoint : null;
 
   if (storedCheckpoint && !previous) {
     await persistence.appendEvent({
