@@ -45,6 +45,14 @@ jobs:
             echo "::error::OPENAI_API_KEY repository secret is missing."
             exit 1
           fi
+          if [[ "$OPENAI_API_KEY" == =* ]]; then
+            echo "::error::OPENAI_API_KEY starts with '='. Store only the key value in the GitHub secret; do not include 'OPENAI_API_KEY='."
+            exit 1
+          fi
+          if [[ "$OPENAI_API_KEY" != "$(printf '%s' "$OPENAI_API_KEY" | xargs)" ]]; then
+            echo "::error::OPENAI_API_KEY has leading or trailing whitespace. Re-save the secret without extra spaces or newlines."
+            exit 1
+          fi
       - name: Install dependencies
         run: npm install
       - name: Type-check
